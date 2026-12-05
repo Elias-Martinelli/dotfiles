@@ -132,6 +132,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/Elias-Martinelli/dotfiles/ma
 | `claude/settings.json` | `~/.claude/settings.json` | Symlink |
 | `claude/CLAUDE.md` | `~/.claude/CLAUDE.md` | Symlink |
 | `claude/rules/` | `~/.claude/rules` | Symlink auf den Ordner |
+| `claude/skills/dotfiles/` | `~/.claude/skills/dotfiles` | Symlink auf den Ordner (Skill `/dotfiles`) |
 | `codex/config.toml` | `~/.codex/config.toml` | Kopie, nur wenn Codex gewünscht und noch keine Datei vorhanden (Codex schreibt rechnerspezifische Daten hinein) |
 | `wsl/wsl.conf` | `/etc/wsl.conf` | Kopie mit sudo (Schritt 11, nur WSL) |
 

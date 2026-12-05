@@ -1115,6 +1115,7 @@ done
 link_file "$DOTFILES_DIR/claude/settings.json" "$HOME/.claude/settings.json"
 link_file "$DOTFILES_DIR/claude/CLAUDE.md"     "$HOME/.claude/CLAUDE.md"
 link_file "$DOTFILES_DIR/claude/rules"         "$HOME/.claude/rules"
+link_file "$DOTFILES_DIR/claude/skills/dotfiles" "$HOME/.claude/skills/dotfiles"
 
 # Codex (nur wenn gewünscht oder bereits installiert): KOPIE statt Symlink, weil Codex
 # rechnerspezifische Daten hineinschreibt (Projekt-Vertrauen mit absolutem Pfad, TUI-Hinweise).
