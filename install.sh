@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
-# install.sh – Haupt-Installer für die Entwicklungsumgebung (WSL 2 + Ubuntu).
+# install.sh – Haupt-Installer für die Entwicklungsumgebung (WSL 2 + Ubuntu oder macOS).
 #
-# Richtet in 12 Schritten ein: apt-Pakete, zsh + oh-my-zsh, Python (pyenv + uv + ruff),
+# Richtet in 12 Schritten ein: Systempakete (apt bzw. Homebrew), zsh + oh-my-zsh, Python (pyenv + uv + ruff),
 # Node (nvm), Claude Code (primär) und Codex CLI (optional), VS-Code-Extensions,
 # Symlinks auf die Konfigurationsdateien dieses Repos sowie /etc/wsl.conf.
 #
@@ -15,6 +15,23 @@
 #
 set -euo pipefail
 IFS=$'\n\t'
+
+# macOS bringt nur bash 3.2 mit; dieses Skript braucht bash 4 oder neuer (mapfile, ${var,,}).
+# Dann mit der bash aus Homebrew neu starten. Dieser Block muss bash-3.2-tauglich bleiben.
+# Nur eine bash ab Version 4 nehmen und höchstens einmal neu starten (DOTFILES_REEXEC verhindert
+# eine Endlosschleife, falls unter /usr/local/bin eine alte bash liegt).
+if (( BASH_VERSINFO[0] < 4 )); then
+  if [[ -z ${DOTFILES_REEXEC:-} ]]; then
+    for _bash in /opt/homebrew/bin/bash /usr/local/bin/bash; do
+      if [[ -x $_bash ]] && "$_bash" -c '(( BASH_VERSINFO[0] >= 4 ))' 2>/dev/null; then
+        DOTFILES_REEXEC=1 exec "$_bash" "$0" "$@"
+      fi
+    done
+  fi
+  echo "❌ install.sh braucht bash 4 oder neuer (gefunden: $BASH_VERSION)." >&2
+  echo "   Auf dem Mac zuerst bootstrap.sh ausführen (installiert Homebrew und bash) oder: brew install bash" >&2
+  exit 1
+fi
 
 # ------------------------------------------------------------------------------
 # Konstanten und Standardwerte
@@ -56,6 +73,11 @@ DRY_RUN=0
 # $USER ist nicht überall gesetzt (z. B. su/docker exec) – aus id ableiten, sonst bricht set -u ab.
 : "${USER:=$(id -un)}"
 IS_WSL=0
+IS_MACOS=0
+[[ "$(uname -s)" == Darwin ]] && IS_MACOS=1
+BREW_BIN=""
+WANT_MAC_APPS=0
+NO_APPS=0
 WANT_CODEX=1
 WANT_GROK=0
 WANT_WSLCONF=1
@@ -233,7 +255,7 @@ ask_yes_no() {
 usage() {
   cat <<EOF
 ${C_BOLD}dotfiles – install.sh${C_RESET}
-Richtet die komplette Entwicklungsumgebung unter WSL 2 / Ubuntu ein (idempotent).
+Richtet die komplette Entwicklungsumgebung unter WSL 2 / Ubuntu oder macOS ein (idempotent).
 
 ${C_BOLD}Verwendung:${C_RESET}
   ./install.sh [Optionen]
@@ -241,12 +263,13 @@ ${C_BOLD}Verwendung:${C_RESET}
 ${C_BOLD}Optionen (kombinierbar):${C_RESET}
   -y, --yes         keine Rückfragen, Standardantworten verwenden
   --links-only      nur Symlinks/Kopien setzen (Schritt 10), nichts installieren
-  --skip-apt        Schritt 3 (apt-Pakete, GitHub-CLI-Repo) überspringen
+  --skip-apt        Schritt 3 (Systempakete: apt bzw. Homebrew) überspringen
   --skip-python     Schritt 5 (pyenv, Python $PYTHON_VERSION) überspringen
   --skip-node       Schritt 7 (nvm, Node LTS) überspringen
   --skip-ai         Schritt 8 (Claude Code, Codex CLI) überspringen
   --skip-vscode     Schritt 9 (VS-Code-Extensions) überspringen
   --skip-wslconf    Schritt 11 (/etc/wsl.conf) überspringen
+  --no-apps         macOS: Apps aus packages/Brewfile.apps nicht installieren (Standard: fragen, Vorgabe Ja)
   --no-codex        Codex CLI nicht installieren (Standard: fragen, Vorgabe Ja)
   --grok            Grok CLI (xAI) ohne Rückfrage installieren (Standard: fragen, Vorgabe Nein)
   --no-grok         Grok CLI nicht installieren und nicht danach fragen
@@ -262,9 +285,9 @@ ${C_BOLD}Umgebungsvariablen:${C_RESET}
 ${C_BOLD}Die 12 Schritte:${C_RESET}
    1 Vorprüfungen            7 Node via nvm (LTS)
    2 Fragen                  8 Claude Code (+ optional Codex CLI)
-   3 apt-Pakete              9 VS-Code-Extensions (WSL-Seite)
+   3 apt bzw. Homebrew       9 VS-Code-Extensions
    4 zsh + oh-my-zsh        10 Symlinks auf die Repo-Dateien (Backup vorhandener Dateien)
-   5 Python (pyenv)         11 /etc/wsl.conf (systemd, Standardbenutzer)
+   5 Python (pyenv)         11 /etc/wsl.conf (nur WSL)
    6 uv + Tools (ruff, ...) 12 Zusammenfassung und nächste Schritte
 
 ${C_BOLD}Beispiele:${C_RESET}
@@ -291,6 +314,7 @@ while [[ $# -gt 0 ]]; do
     --skip-ai)       SKIP_AI=1 ;;
     --skip-vscode)   SKIP_VSCODE=1 ;;
     --skip-wslconf)  SKIP_WSLCONF=1 ;;
+    --no-apps)       NO_APPS=1 ;;
     --no-codex)      NO_CODEX=1; WANT_CODEX=0 ;;
     --grok)          GROK_FLAG=yes ;;
     --no-grok)       GROK_FLAG=no ;;
@@ -453,15 +477,40 @@ fi
 
 # Betriebssystem
 OS_ID=""
-if [[ -r /etc/os-release ]]; then
+if [[ $IS_MACOS -eq 1 ]]; then
+  OS_ID="macos"
+elif [[ -r /etc/os-release ]]; then
   OS_ID="$(. /etc/os-release && printf '%s' "${ID:-}")"
 fi
 case "$OS_ID" in
   ubuntu|debian)
     ok "Betriebssystem: $(. /etc/os-release && printf '%s' "${PRETTY_NAME:-$OS_ID}")"
     ;;
+  macos)
+    MACOS_VERSION="$(sw_vers -productVersion 2>/dev/null || printf '?')"
+    ok "Betriebssystem: macOS $MACOS_VERSION ($(uname -m))"
+    # Homebrew unterstützt offiziell macOS 15 und neuer (MACOS_OLDEST_SUPPORTED im Homebrew-Installer).
+    if [[ ${MACOS_VERSION%%.*} =~ ^[0-9]+$ ]] && (( ${MACOS_VERSION%%.*} < 15 )); then
+      warn "Homebrew unterstützt offiziell erst macOS 15 – auf macOS $MACOS_VERSION kann einzelnes scheitern."
+    fi
+    # Homebrew finden und seine Umgebung (PATH) laden.
+    for _brew in "$(command -v brew 2>/dev/null || true)" /opt/homebrew/bin/brew /usr/local/bin/brew; do
+      if [[ -n $_brew && -x $_brew ]]; then
+        BREW_BIN="$_brew"
+        break
+      fi
+    done
+    if [[ -n $BREW_BIN ]]; then
+      eval "$("$BREW_BIN" shellenv)"
+      ok "Homebrew vorhanden: $BREW_BIN"
+    elif [[ $DRY_RUN -eq 1 ]]; then
+      warn "Homebrew fehlt (im echten Lauf: zuerst bootstrap.sh ausführen)"
+    else
+      die "Homebrew fehlt. Bitte zuerst bootstrap.sh ausführen (installiert Homebrew) – siehe docs/01-mac-vorbereiten.md."
+    fi
+    ;;
   *)
-    die "Dieses Skript ist für Ubuntu/Debian gedacht (gefunden: '${OS_ID:-unbekannt}'). Bitte unter WSL mit Ubuntu 24.04 ausführen."
+    die "Dieses Skript ist für Ubuntu/Debian (WSL) oder macOS gedacht (gefunden: '${OS_ID:-unbekannt}')."
     ;;
 esac
 
@@ -472,7 +521,9 @@ fi
 
 # WSL?
 # WSL erkennen: Umgebungsvariable oder Interop-Eintrag (fehlt in Docker-Containern, die nur den WSL-Kernel teilen).
-if [[ -n ${WSL_DISTRO_NAME:-} || -e /proc/sys/fs/binfmt_misc/WSLInterop ]] \
+if [[ $IS_MACOS -eq 1 ]]; then
+  :   # macOS: kein WSL, /etc/wsl.conf entfällt
+elif [[ -n ${WSL_DISTRO_NAME:-} || -e /proc/sys/fs/binfmt_misc/WSLInterop ]] \
   || { grep -qi microsoft /proc/version 2>/dev/null && [[ ! -f /.dockerenv ]]; }; then
   IS_WSL=1
   ok "WSL erkannt"
@@ -485,7 +536,9 @@ for tool in curl git; do
   if command -v "$tool" >/dev/null 2>&1; then
     ok "$tool vorhanden"
   elif [[ $DRY_RUN -eq 1 ]]; then
-    warn "$tool fehlt (im echten Lauf: zuerst bootstrap.sh ausführen oder 'sudo apt-get install -y git curl ca-certificates')"
+    warn "$tool fehlt (im echten Lauf: zuerst bootstrap.sh ausführen)"
+  elif [[ $IS_MACOS -eq 1 ]]; then
+    die "$tool fehlt. Bitte zuerst bootstrap.sh ausführen oder: xcode-select --install"
   else
     die "$tool fehlt. Bitte zuerst bootstrap.sh ausführen oder: sudo apt-get install -y git curl ca-certificates"
   fi
@@ -570,6 +623,16 @@ if [[ $SKIP_AI -eq 1 ]]; then
   WANT_GROK=0
 fi
 
+# macOS-Apps (VS Code, Claude, ChatGPT, Docker Desktop aus packages/Brewfile.apps)?
+if [[ $IS_MACOS -eq 1 && $SKIP_APT -eq 0 && $NO_APPS -eq 0 ]]; then
+  if ask_yes_no "Mac-Apps installieren (VS Code, Claude, ChatGPT, Docker Desktop; Liste: packages/Brewfile.apps)?" j; then
+    WANT_MAC_APPS=1
+    ok "Mac-Apps: ja"
+  else
+    info "Mac-Apps: nein"
+  fi
+fi
+
 # /etc/wsl.conf?
 if [[ $IS_WSL -eq 1 && $SKIP_WSLCONF -eq 0 ]]; then
   if wslconf_has_systemd; then
@@ -587,7 +650,7 @@ else
 fi
 
 # sudo jetzt entsperren, damit alle Passwortabfragen zusammen am Anfang kommen.
-if [[ $SKIP_APT -eq 0 ]]; then
+if [[ $SKIP_APT -eq 0 && $IS_MACOS -eq 0 ]]; then
   compute_apt_missing
 fi
 if [[ ( $SKIP_APT -eq 0 && ${#APT_MISSING[@]} -gt 0 ) || $WANT_WSLCONF -eq 1 ]]; then
@@ -601,10 +664,35 @@ fi
 # ==============================================================================
 # Schritt 3/12 – apt-Pakete
 # ==============================================================================
-step "3/$TOTAL_STEPS apt-Pakete"
+step "3/$TOTAL_STEPS $([[ $IS_MACOS -eq 1 ]] && printf 'Homebrew-Pakete' || printf 'apt-Pakete')"
+
+# brew_bundle DATEI BESCHREIBUNG – Brewfile installieren, wenn noch nicht alles vorhanden ist.
+brew_bundle() {
+  local file="$1" label="$2"
+  if [[ ! -f $file ]]; then
+    warn "${file#"$DOTFILES_DIR"/} fehlt im Repo – $label werden nicht installiert."
+  elif [[ $DRY_RUN -eq 0 ]] && brew bundle check --file="$file" --no-upgrade >/dev/null 2>&1; then
+    ok "übersprungen (bereits vorhanden): alle $label aus ${file#"$DOTFILES_DIR"/}"
+    mark_skipped "$label (alle vorhanden)"
+  else
+    info "installiere fehlende $label aus ${file#"$DOTFILES_DIR"/} (Homebrew fragt bei Apps eventuell nach deinem Mac-Passwort)"
+    if run brew bundle install --file="$file" --no-upgrade; then
+      mark_done "$label: ${file#"$DOTFILES_DIR"/}"
+    else
+      warn "brew bundle meldete Fehler bei $label – Ausgabe oben prüfen; ein erneuter Lauf holt Fehlendes nach."
+    fi
+  fi
+}
 
 if [[ $SKIP_APT -eq 1 ]]; then
   skip_step "$([[ $LINKS_ONLY -eq 1 ]] && printf -- '--links-only' || printf -- '--skip-apt')"
+elif [[ $IS_MACOS -eq 1 ]]; then
+  brew_bundle "$DOTFILES_DIR/packages/Brewfile" "Homebrew-Pakete"
+  if [[ $WANT_MAC_APPS -eq 1 ]]; then
+    brew_bundle "$DOTFILES_DIR/packages/Brewfile.apps" "Mac-Apps"
+  else
+    mark_skipped "Mac-Apps (nicht gewünscht)"
+  fi
 elif [[ ! -f $DOTFILES_DIR/packages/apt.txt ]]; then
   warn "packages/apt.txt fehlt im Repo – keine apt-Pakete installiert."
 elif [[ ${#APT_MISSING[@]} -eq 0 ]]; then
@@ -637,7 +725,8 @@ else
 fi
 
 # Locale en_US.UTF-8 erzeugen: zsh/zshrc setzt LANG darauf und fällt sonst still auf C.UTF-8 zurück.
-if [[ $SKIP_APT -eq 0 ]]; then
+# (macOS bringt en_US.UTF-8 von Haus aus mit.)
+if [[ $SKIP_APT -eq 0 && $IS_MACOS -eq 0 ]]; then
   if [[ -n "$(locale -a 2>/dev/null | grep -iE '^en_US\.utf-?8$' || true)" ]]; then
     ok "übersprungen (bereits vorhanden): Locale en_US.UTF-8"
   elif command -v locale-gen >/dev/null 2>&1 || [[ $DRY_RUN -eq 1 ]]; then
@@ -689,13 +778,18 @@ else
     done
 
     # Login-Shell
-    CURRENT_SHELL="$(getent passwd "$USER" 2>/dev/null | cut -d: -f7 || true)"
+    if [[ $IS_MACOS -eq 1 ]]; then
+      # macOS hat kein getent; die Login-Shell steht im Verzeichnisdienst (Standard seit macOS 10.15: /bin/zsh).
+      CURRENT_SHELL="$(dscl . -read "/Users/$USER" UserShell 2>/dev/null | awk '{print $2}' || true)"
+    else
+      CURRENT_SHELL="$(getent passwd "$USER" 2>/dev/null | cut -d: -f7 || true)"
+    fi
     CURRENT_SHELL="${CURRENT_SHELL:-${SHELL:-}}"
     # kanonisch vergleichen: /bin/zsh und /usr/bin/zsh sind unter Ubuntu dieselbe Datei
     if [[ -n $CURRENT_SHELL && "$(readlink -f "$CURRENT_SHELL" 2>/dev/null || true)" == "$(readlink -f "$ZSH_BIN")" ]]; then
       ok "übersprungen (bereits vorhanden): Login-Shell ist zsh"
     else
-      info "setze zsh als Login-Shell (chsh fragt nach deinem Linux-Passwort – unter WSL ohne sudo)"
+      info "setze zsh als Login-Shell (chsh fragt nach deinem Passwort, ohne sudo)"
       if run chsh -s "$ZSH_BIN"; then
         CHSH_DONE=1
         if [[ $DRY_RUN -eq 0 ]]; then
@@ -922,12 +1016,19 @@ else
 fi
 
 # ==============================================================================
-# Schritt 9/12 – VS-Code-Extensions (WSL-Seite)
+# Schritt 9/12 – VS-Code-Extensions (WSL-Seite bzw. Mac)
 # ==============================================================================
 step "9/$TOTAL_STEPS VS-Code-Extensions"
 
 if [[ $SKIP_VSCODE -eq 1 ]]; then
   skip_step "$([[ $LINKS_ONLY -eq 1 ]] && printf -- '--links-only' || printf -- '--skip-vscode')"
+elif ! command -v code >/dev/null 2>&1 && [[ $IS_MACOS -eq 1 ]]; then
+  warn "'code' ist nicht verfügbar. So holst du die Extensions später nach:"
+  info "  1. VS Code installieren (Mac-Apps in Schritt 3 oder: brew install --cask visual-studio-code)"
+  info "  2. Falls 'code' danach fehlt: in VS Code Cmd+Shift+P -> 'Shell Command: Install 'code' command in PATH'"
+  info "  3. Dann: ./install.sh --skip-apt --skip-python --skip-node --skip-ai"
+  mark_skipped "VS-Code-Extensions (code nicht verfügbar)"
+  NEXT_STEPS+=("VS-Code-Extensions nachholen: ./install.sh --skip-apt --skip-python --skip-node --skip-ai")
 elif ! command -v code >/dev/null 2>&1; then
   warn "'code' ist in WSL nicht verfügbar. So holst du die Extensions später nach:"
   info "  1. VS Code auf Windows installieren (windows/setup.ps1 oder https://code.visualstudio.com)"
@@ -991,8 +1092,13 @@ if [[ -f $DOTFILES_DIR/ssh/config ]]; then
 fi
 link_file "$DOTFILES_DIR/ssh/config" "$HOME/.ssh/config"
 
-# VS Code (Machine-Settings der WSL-Seite; Ordner existiert erst nach dem ersten Start, wir legen ihn an)
-link_file "$DOTFILES_DIR/vscode/settings.json" "$HOME/.vscode-server/data/Machine/settings.json"
+# VS Code: unter WSL die Machine-Settings der WSL-Seite, auf dem Mac die User-Settings.
+# Der Ordner existiert erst nach dem ersten Start von VS Code; link_file legt ihn bei Bedarf an.
+if [[ $IS_MACOS -eq 1 ]]; then
+  link_file "$DOTFILES_DIR/vscode/settings.json" "$HOME/Library/Application Support/Code/User/settings.json"
+else
+  link_file "$DOTFILES_DIR/vscode/settings.json" "$HOME/.vscode-server/data/Machine/settings.json"
+fi
 
 # Relikte des alten Le-Wagon-Repos, die dieses Repo nicht mehr mitbringt (keybindings.json, rspec):
 # nach einem Umzug des alten Ordners zeigen ihre Symlinks ins Leere. Nur solche toten Links entfernen,
@@ -1017,7 +1123,8 @@ if [[ $WANT_CODEX -eq 1 ]] || have_codex; then
   if [[ -L $CODEX_CFG && "$(readlink -f "$CODEX_CFG")" == "$(readlink -f "$DOTFILES_DIR/codex/config.toml")" ]]; then
     # Umstellung von früheren Versionen dieses Repos: Symlink durch eine Kopie des aktuellen Inhalts ersetzen.
     info "stelle ~/.codex/config.toml von Symlink auf lokale Kopie um"
-    run cp --remove-destination "$DOTFILES_DIR/codex/config.toml" "$CODEX_CFG"
+    run rm -f "$CODEX_CFG"
+    run cp "$DOTFILES_DIR/codex/config.toml" "$CODEX_CFG"
     mark_done "$(pretty "$CODEX_CFG"): Symlink durch Kopie ersetzt"
   else
     copy_if_missing "$DOTFILES_DIR/codex/config.toml" "$CODEX_CFG"
@@ -1033,6 +1140,8 @@ step "11/$TOTAL_STEPS /etc/wsl.conf"
 
 if [[ $SKIP_WSLCONF -eq 1 ]]; then
   skip_step "$([[ $LINKS_ONLY -eq 1 ]] && printf -- '--links-only' || printf -- '--skip-wslconf')"
+elif [[ $IS_MACOS -eq 1 ]]; then
+  info "macOS – nicht nötig, übersprungen"
 elif [[ $IS_WSL -eq 0 ]]; then
   info "kein WSL – übersprungen"
   mark_skipped "/etc/wsl.conf (kein WSL)"
@@ -1112,7 +1221,11 @@ fi
 if [[ $WANT_GROK -eq 1 ]]; then
   next "Grok CLI anmelden: grok login"
 fi
-next "Ein Projekt in VS Code öffnen: cd ~/code/<projekt> && code .  (installiert beim ersten Mal den VS-Code-Server)"
+if [[ $IS_MACOS -eq 1 ]]; then
+  next "Ein Projekt in VS Code öffnen: cd ~/code/<projekt> && code ."
+else
+  next "Ein Projekt in VS Code öffnen: cd ~/code/<projekt> && code .  (installiert beim ersten Mal den VS-Code-Server)"
+fi
 next "Prüfen: zsh --version, pyenv version, uv --version, ruff --version, node --version, claude --version, gh --version"
 for item in "${NEXT_STEPS[@]}"; do
   next "$item"

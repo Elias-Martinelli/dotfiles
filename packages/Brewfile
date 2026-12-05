@@ -1,0 +1,30 @@
+# Homebrew-Pakete für macOS (Gegenstück zu packages/apt.txt).
+# install.sh (Schritt 3) führt auf dem Mac `brew bundle install --file=packages/Brewfile --no-upgrade` aus:
+# installiert nur, was fehlt, und aktualisiert nichts (dafür gibt es update-all).
+# Alle Namen geprüft auf https://formulae.brew.sh (Stand 2026-10).
+
+# --- Basis -------------------------------------------------------------------
+brew "bash"        # aktuelle bash; macOS bringt nur 3.2 mit, install.sh braucht 4 oder neuer
+brew "git"         # neuere Version als die von Apple (Xcode Command Line Tools)
+brew "gh"          # GitHub CLI
+brew "wget"        # Alternative zu curl, einige Skripte erwarten es
+brew "jq"          # JSON in der Shell lesen/filtern
+brew "tree"        # Ordnerstruktur anzeigen
+brew "htop"        # Prozessübersicht
+brew "tmux"        # Terminal-Multiplexer
+brew "ripgrep"     # sehr schnelles grep ("rg"), wird auch von Claude Code genutzt
+brew "fd"          # schnelles find
+brew "bat"         # cat mit Syntax-Highlighting
+brew "direnv"      # .envrc pro Projekt laden (zshrc hookt direnv automatisch ein)
+
+# --- Build-Abhängigkeiten für pyenv (Python aus Quellcode kompilieren) -------
+# Quelle: pyenv-Wiki "Suggested build environment" für macOS. Ohne tcl-tk: Python wird dann ohne
+# tkinter gebaut (für Data Science praktisch nie nötig); tcl-tk@8 ist bei Homebrew als veraltet markiert.
+brew "openssl@3"
+brew "readline"
+brew "sqlite"
+brew "xz"
+brew "zlib"
+brew "libb2"
+brew "zstd"
+brew "pkgconf"

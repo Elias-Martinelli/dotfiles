@@ -1,0 +1,9 @@
+# Mac-Apps über Homebrew Cask (Gegenstück zu windows/setup.ps1).
+# install.sh fragt in Schritt 2, ob diese Apps installiert werden sollen (Vorgabe Ja; --no-apps: nein).
+# Eine Zeile mit # auskommentieren, wenn du eine App nicht willst.
+# Alle Namen geprüft auf https://formulae.brew.sh/cask/ (Stand 2026-10).
+
+cask "visual-studio-code"   # Editor; legt auch den Befehl `code` an
+cask "claude"               # Claude-Desktop-App (Claude Code im Reiter "Code")
+cask "chatgpt"              # ChatGPT-Desktop-App von OpenAI
+cask "docker-desktop"       # Docker Desktop; gross (mehrere GB), nur nötig für Container-Projekte

@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 #
-# bootstrap.sh – Einzeiler-Einstieg für ein frisches WSL/Ubuntu.
+# bootstrap.sh – Einzeiler-Einstieg für ein frisches WSL/Ubuntu oder einen Mac.
 #
-# Stellt git, curl und ca-certificates sicher, klont das dotfiles-Repo und startet install.sh.
+# Ubuntu: stellt git, curl und ca-certificates sicher. macOS: installiert Homebrew (bringt die
+# Xcode Command Line Tools mit git mit) und eine aktuelle bash. Danach: Repo klonen, install.sh starten.
+# Bewusst bash-3.2-tauglich (Standard-bash von macOS).
 # Alle Argumente werden an install.sh durchgereicht (z. B. -y, --dry-run, --no-codex).
 # Achtung: --dry-run wirkt nur auf install.sh – git/curl und das Klonen passieren trotzdem.
 #
@@ -43,7 +45,8 @@ Umgebungsvariablen:
   DOTFILES_DIR  Zielordner für das Repo (Standard: ~/code/dotfiles)
 
 Ablauf:
-  1. Ubuntu/Debian prüfen, git + curl + ca-certificates per apt installieren, falls sie fehlen
+  1. Ubuntu/Debian: git + curl + ca-certificates per apt installieren, falls sie fehlen
+     macOS: Homebrew (mit Xcode Command Line Tools) und bash installieren, falls sie fehlen
   2. Repo ${REPO_SLUG} klonen (oder aktualisieren, wenn der Ordner schon existiert)
   3. install.sh im Repo starten
 EOF
@@ -60,14 +63,17 @@ esac
 # 1. Vorprüfungen und Grundpakete
 # ------------------------------------------------------------------------------
 OS_ID=""
-if [[ -r /etc/os-release ]]; then
+if [[ "$(uname -s)" == Darwin ]]; then
+  OS_ID="macos"
+elif [[ -r /etc/os-release ]]; then
   OS_ID="$(. /etc/os-release && printf '%s' "${ID:-}")"
 fi
 case "$OS_ID" in
   ubuntu|debian) ok "Betriebssystem: $(. /etc/os-release && printf '%s' "${PRETTY_NAME:-$OS_ID}")" ;;
+  macos) ok "Betriebssystem: macOS $(sw_vers -productVersion 2>/dev/null || printf '?') ($(uname -m))" ;;
   *)
-    err "Dieses Skript ist für Ubuntu/Debian gedacht (gefunden: '${OS_ID:-unbekannt}')."
-    err "Bitte in einem WSL-Terminal mit Ubuntu 24.04 ausführen (siehe docs/01-windows-vorbereiten.md)."
+    err "Dieses Skript ist für Ubuntu/Debian (WSL) oder macOS gedacht (gefunden: '${OS_ID:-unbekannt}')."
+    err "Windows: in einem WSL-Terminal mit Ubuntu 24.04 ausführen (siehe docs/01-windows-vorbereiten.md)."
     exit 1
     ;;
 esac
@@ -77,15 +83,63 @@ if [[ $EUID -eq 0 ]]; then
   exit 1
 fi
 
+# Bash, mit der install.sh gestartet wird (auf dem Mac später die aus Homebrew).
+INSTALL_BASH="bash"
+
+if [[ $OS_ID == macos ]]; then
+  # Homebrew: Apple Silicon unter /opt/homebrew, Intel unter /usr/local.
+  BREW_BIN=""
+  for candidate in /opt/homebrew/bin/brew /usr/local/bin/brew; do
+    if [[ -x $candidate ]]; then
+      BREW_BIN="$candidate"
+      break
+    fi
+  done
+  if [[ -z $BREW_BIN ]]; then
+    info "Installiere Homebrew (offizielles Skript von brew.sh)."
+    info "Es fragt nach deinem Mac-Passwort und installiert dabei die Xcode Command Line Tools (inkl. git) – das dauert einige Minuten."
+    /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+    for candidate in /opt/homebrew/bin/brew /usr/local/bin/brew; do
+      if [[ -x $candidate ]]; then
+        BREW_BIN="$candidate"
+        break
+      fi
+    done
+    if [[ -z $BREW_BIN ]]; then
+      err "Homebrew wurde nicht gefunden. Bitte die Meldungen oben prüfen und bootstrap.sh erneut starten."
+      exit 1
+    fi
+    ok "Homebrew installiert"
+  else
+    ok "Homebrew vorhanden: $BREW_BIN"
+  fi
+  eval "$("$BREW_BIN" shellenv)"
+
+  BREW_PREFIX="$("$BREW_BIN" --prefix)"
+  if ! { [[ -x $BREW_PREFIX/bin/bash ]] && "$BREW_PREFIX/bin/bash" -c '(( BASH_VERSINFO[0] >= 4 ))' 2>/dev/null; }; then
+    info "Installiere eine aktuelle bash (macOS bringt nur 3.2 mit, install.sh braucht 4 oder neuer)"
+    "$BREW_BIN" install bash
+  fi
+  INSTALL_BASH="$BREW_PREFIX/bin/bash"
+  ok "bash für install.sh: $("$INSTALL_BASH" -c 'echo $BASH_VERSION')"
+
+  if ! command -v git >/dev/null 2>&1; then
+    err "git fehlt noch. Bitte 'xcode-select --install' ausführen, die Installation abschliessen und bootstrap.sh erneut starten."
+    exit 1
+  fi
+fi
+
 MISSING=()
 for tool in git curl; do
   command -v "$tool" >/dev/null 2>&1 || MISSING+=("$tool")
 done
-if [[ ! -f /etc/ssl/certs/ca-certificates.crt ]]; then
+if [[ $OS_ID != macos && ! -f /etc/ssl/certs/ca-certificates.crt ]]; then
   MISSING+=("ca-certificates")
 fi
 
-if [[ ${#MISSING[@]} -gt 0 ]]; then
+if [[ $OS_ID == macos ]]; then
+  :   # git und curl kommen auf dem Mac mit macOS bzw. den Xcode Command Line Tools
+elif [[ ${#MISSING[@]} -gt 0 ]]; then
   info "Installiere Grundpakete: ${MISSING[*]} (sudo fragt nach deinem Linux-Passwort)"
   sudo apt-get update
   sudo apt-get install -y git curl ca-certificates
@@ -130,7 +184,7 @@ else
     err "Klonen fehlgeschlagen. Häufigste Ursache: das Repo $REPO_SLUG ist privat."
     err "Lösungen:"
     err "  a) GitHub CLI installieren und anmelden, dann bootstrap.sh erneut starten:"
-    err "       sudo apt-get install -y gh   (oder siehe docs/06-git-github.md)"
+    err "       Ubuntu: sudo apt-get install -y gh   macOS: brew install gh   (siehe docs/06-git-github.md)"
     err "       gh auth login"
     err "  b) Das Repo auf GitHub öffentlich machen (Settings -> General -> Danger Zone -> Change visibility)."
     err "  c) Manuell klonen und danach ./install.sh starten:"
@@ -150,4 +204,4 @@ fi
 
 info "Starte install.sh $*"
 cd "$DOTFILES_DIR"
-exec bash "$DOTFILES_DIR/install.sh" "$@"
+exec "$INSTALL_BASH" "$DOTFILES_DIR/install.sh" "$@"
