@@ -2,6 +2,8 @@
 
 Alles, was du nach der Installation täglich brauchst – kurz und mit den Kürzeln, die die dotfiles mitbringen.
 
+> 💡 **Auf dem Mac:** Alles zu Shell, Aliassen und `update-all` gilt genauso. Die Abschnitte zu WSL und zu Dateien zwischen Windows und Ubuntu entfallen; `open .` öffnet den Finder, `pbcopy` kopiert in die Zwischenablage. Die Unterschiede stehen gesammelt in [01-mac-vorbereiten.md](01-mac-vorbereiten.md#was-auf-dem-mac-anders-ist-als-unter-windows).
+
 ## Terminal-Bedienung
 
 > 💡 **Für Einsteiger:** Die Zeile, in die du tippst, heisst *Prompt*. Bei uns zeigt sie (Theme `robbyrussell`)
@@ -106,7 +108,8 @@ Was passiert, in dieser Reihenfolge:
 
 | Schritt | Befehle | Hinweis |
 |---|---|---|
-| Ubuntu-Pakete | `sudo apt-get update && sudo apt-get upgrade -y && sudo apt-get autoremove -y` | fragt einmal nach deinem sudo-Passwort |
+| Ubuntu-Pakete (WSL) | `sudo apt-get update && sudo apt-get upgrade -y && sudo apt-get autoremove -y` | fragt einmal nach deinem sudo-Passwort |
+| Homebrew (Mac) | `brew update && brew upgrade && brew cleanup` | statt apt; aktualisiert auch die Mac-Apps aus `Brewfile.apps` |
 | uv und uv-Tools | `uv self update`, `uv tool upgrade --all` | aktualisiert auch ruff und pre-commit |
 | Claude Code | `claude update` | nur wenn `claude` installiert ist |
 | Codex CLI | `curl -fsSL https://chatgpt.com/codex/install.sh \| CODEX_NON_INTERACTIVE=1 sh` | nur wenn `codex` installiert ist; der Installer ist gleichzeitig der Updater, `CODEX_NON_INTERACTIVE=1` verhindert seine Rückfrage „Start Codex now?" |

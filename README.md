@@ -1,8 +1,8 @@
-# dotfiles – Meine Entwicklungsumgebung (WSL 2 + Ubuntu + Python + Claude Code)
+# dotfiles – Meine Entwicklungsumgebung (Windows mit WSL 2 oder Mac + Python + Claude Code)
 
-Dieses Repository enthält alles, was ich brauche, um auf einem frischen Windows-Rechner in rund 20 Minuten meine komplette Entwicklungsumgebung wieder aufzubauen: WSL 2 mit Ubuntu 24.04, zsh, Python (pyenv + uv + ruff), Git/GitHub, VS Code, Docker Desktop, Claude Code als primären KI-Assistenten und ChatGPT/Codex als Ergänzung. Die Anleitungen sind so geschrieben, dass auch Einsteiger ohne Terminal-Erfahrung (zum Beispiel mein Vater) dieselbe Umgebung Schritt für Schritt einrichten können.
+Dieses Repository enthält alles, was ich brauche, um auf einem frischen Windows-Rechner oder Mac in rund 20 Minuten meine komplette Entwicklungsumgebung wieder aufzubauen: unter Windows WSL 2 mit Ubuntu 24.04, auf dem Mac Homebrew; dazu zsh, Python (pyenv + uv + ruff), Git/GitHub, VS Code, Docker Desktop, Claude Code als primären KI-Assistenten und ChatGPT/Codex als Ergänzung. Die Anleitungen sind so geschrieben, dass auch Einsteiger ohne Terminal-Erfahrung (zum Beispiel mein Vater) dieselbe Umgebung Schritt für Schritt einrichten können.
 
-> 💡 **Für Einsteiger:** Ein „Dotfiles-Repo" ist eine Sammlung von Konfigurationsdateien (sie beginnen unter Linux meist mit einem Punkt, z. B. `.zshrc`) plus Skripten, die diese Dateien an die richtige Stelle legen und die nötigen Programme installieren. Du musst nichts davon auswendig kennen – fang einfach bei [docs/01-windows-vorbereiten.md](docs/01-windows-vorbereiten.md) an.
+> 💡 **Für Einsteiger:** Ein „Dotfiles-Repo" ist eine Sammlung von Konfigurationsdateien (sie beginnen unter Linux meist mit einem Punkt, z. B. `.zshrc`) plus Skripten, die diese Dateien an die richtige Stelle legen und die nötigen Programme installieren. Du musst nichts davon auswendig kennen – fang einfach bei [docs/01-windows-vorbereiten.md](docs/01-windows-vorbereiten.md) an, auf dem Mac bei [docs/01-mac-vorbereiten.md](docs/01-mac-vorbereiten.md).
 
 ## Was du bekommst
 
@@ -24,9 +24,9 @@ Dieses Repository enthält alles, was ich brauche, um auf einem frischen Windows
 
 ## Schnellstart
 
-Drei Wege, je nachdem, wer du bist und was du vorhast. Alle Wege enden beim selben Installer `install.sh`. Er ist **idempotent**: Du kannst ihn jederzeit erneut ausführen, bereits Erledigtes wird übersprungen und nichts geht verloren.
+Vier Wege, je nachdem, wer du bist, welchen Rechner du hast und was du vorhast. Weg A und B sind für Windows, Weg D für den Mac. Alle Wege enden beim selben Installer `install.sh`. Er ist **idempotent**: Du kannst ihn jederzeit erneut ausführen, bereits Erledigtes wird übersprungen und nichts geht verloren.
 
-### Weg A – Neuer Rechner (für mich)
+### Weg A – Neuer Windows-Rechner (für mich)
 
 **1. Windows vorbereiten.** Das Repo auf GitHub öffnen, über „Code → Download ZIP" herunterladen und entpacken (falls das Repo öffentlich ist, geht auch der Einzeiler aus dem Kopfkommentar von `windows/setup.ps1`). Dann PowerShell **als Administrator** öffnen, in den entpackten Unterordner `windows` wechseln und ausführen:
 
@@ -60,7 +60,7 @@ cd ~/code/Elias-Martinelli/dotfiles && ./install.sh
 
 Der Installer fragt zu Beginn nach Git-Name und E-Mail, nach Codex CLI und nach `wsl.conf` und läuft dann ohne weitere Rückfragen durch. Details zu jeder Frage stehen in [docs/02-installation.md](docs/02-installation.md).
 
-### Weg B – Einsteiger (z. B. mein Vater)
+### Weg B – Windows für Einsteiger (z. B. mein Vater)
 
 Folge zuerst [docs/01-windows-vorbereiten.md](docs/01-windows-vorbereiten.md) (WSL, Ubuntu, Terminal, VS Code – Schritt für Schritt mit Erklärungen) und danach [docs/02-installation.md](docs/02-installation.md). Der Kern der Installation ist ein einziger Befehl im Ubuntu-Terminal:
 
@@ -90,13 +90,23 @@ cd ~/code/Elias-Martinelli/dotfiles && git pull --ff-only && ./install.sh --link
 
 Sollen auch neue Pakete oder Werkzeuge installiert werden (zum Beispiel eine neue Zeile in `packages/apt.txt`), lässt du die Flags weg und startest `./install.sh` komplett. Er überspringt alles, was schon da ist.
 
+### Weg D – Mac
+
+Auf dem Mac gibt es kein WSL und kein `setup.ps1`. Ein Befehl im Terminal (Cmd + Leertaste, „Terminal") genügt:
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/Elias-Martinelli/dotfiles/main/bootstrap.sh)
+```
+
+`bootstrap.sh` installiert Homebrew (mit den Xcode Command Line Tools) und eine aktuelle bash, klont das Repo nach `~/code/dotfiles` und startet `install.sh`. Der Installer nimmt dann `packages/Brewfile` statt `apt.txt` und fragt zusätzlich, ob er die Mac-Apps aus `packages/Brewfile.apps` installieren soll (VS Code, Claude, ChatGPT, Docker Desktop). Schritt für Schritt erklärt in [docs/01-mac-vorbereiten.md](docs/01-mac-vorbereiten.md).
+
 ## Was install.sh macht
 
-`install.sh` ist ein Bash-Skript für Ubuntu 22.04/24.04 unter WSL 2. Unter anderen Distributionen bricht es mit einer klaren Meldung ab; ohne WSL läuft es mit einer Warnung weiter. Es darf **nicht** als root gestartet werden. `sudo` wird nur für apt, die Locale und `/etc/wsl.conf` gebraucht und einmal nach den Fragen abgefragt. Jeder Schritt prüft zuerst, ob er schon erledigt ist, und meldet dann „übersprungen (bereits vorhanden)".
+`install.sh` ist ein Bash-Skript für Ubuntu 22.04/24.04 unter WSL 2 und für macOS (ab 15, Apple-Chip oder Intel). Unter anderen Systemen bricht es mit einer klaren Meldung ab; Ubuntu ohne WSL läuft mit einer Warnung weiter. Auf dem Mac braucht es bash 4 oder neuer und startet sich dafür selbst mit der bash aus Homebrew neu. Es darf **nicht** als root gestartet werden. `sudo` wird nur für apt, die Locale und `/etc/wsl.conf` gebraucht und einmal nach den Fragen abgefragt. Jeder Schritt prüft zuerst, ob er schon erledigt ist, und meldet dann „übersprungen (bereits vorhanden)".
 
 1. **Vorprüfungen** – Ubuntu/Debian, nicht root, WSL-Erkennung, `curl` und `git` vorhanden (sonst Hinweis auf `bootstrap.sh`).
 2. **Fragen stellen** – Git-Name und E-Mail (Vorgabe: bestehende Werte aus `git config --global`), Codex CLI installieren? (Vorgabe: Ja), Grok CLI installieren? (Vorgabe: Nein), `/etc/wsl.conf` schreiben? Alle Fragen kommen **vor** den langen Installationen; mit `-y` werden die Vorgaben genommen.
-3. **apt** – offizielles GitHub-CLI-Apt-Repo einrichten (falls es fehlt), `apt-get update`, dann alle Pakete aus `packages/apt.txt` installieren (Basis-Werkzeuge, `gh`, alle Build-Abhängigkeiten für pyenv) und die Locale `en_US.UTF-8` erzeugen.
+3. **apt bzw. Homebrew** – Mac: `brew bundle install` mit `packages/Brewfile` und auf Wunsch `packages/Brewfile.apps`. Ubuntu: offizielles GitHub-CLI-Apt-Repo einrichten (falls es fehlt), `apt-get update`, dann alle Pakete aus `packages/apt.txt` installieren (Basis-Werkzeuge, `gh`, alle Build-Abhängigkeiten für pyenv) und die Locale `en_US.UTF-8` erzeugen.
 4. **zsh** – oh-my-zsh unbeaufsichtigt installieren, Plugins `zsh-autosuggestions` und `zsh-syntax-highlighting` klonen, Login-Shell auf zsh umstellen (`chsh` fragt dabei nach deinem Passwort).
 5. **Python** – pyenv (inklusive pyenv-virtualenv) installieren, Python `3.12` kompilieren (dauert einige Minuten) und als `pyenv global` setzen.
 6. **uv** – uv installieren (ohne PATH-Änderung, das übernimmt `zsh/zshrc`) und die Werkzeuge aus `packages/uv-tools.txt` per `uv tool install` einrichten (ruff, pre-commit).
@@ -118,12 +128,12 @@ Sollen auch neue Pakete oder Werkzeuge installiert werden (zum Beispiel eine neu
 | `git/gitconfig` | `~/.gitconfig` | Symlink |
 | `git/gitconfig.local.example` | `~/.gitconfig.local` | Kopie mit Name und E-Mail, wird nie überschrieben |
 | `ssh/config` | `~/.ssh/config` | Symlink (`~/.ssh` bekommt `chmod 700`) |
-| `vscode/settings.json` | `~/.vscode-server/data/Machine/settings.json` | Symlink |
+| `vscode/settings.json` | `~/.vscode-server/data/Machine/settings.json` (WSL) bzw. `~/Library/Application Support/Code/User/settings.json` (Mac) | Symlink |
 | `claude/settings.json` | `~/.claude/settings.json` | Symlink |
 | `claude/CLAUDE.md` | `~/.claude/CLAUDE.md` | Symlink |
 | `claude/rules/` | `~/.claude/rules` | Symlink auf den Ordner |
 | `codex/config.toml` | `~/.codex/config.toml` | Kopie, nur wenn Codex gewünscht und noch keine Datei vorhanden (Codex schreibt rechnerspezifische Daten hinein) |
-| `wsl/wsl.conf` | `/etc/wsl.conf` | Kopie mit sudo (Schritt 11) |
+| `wsl/wsl.conf` | `/etc/wsl.conf` | Kopie mit sudo (Schritt 11, nur WSL) |
 
 ### Flags und Umgebungsvariablen
 
@@ -133,7 +143,8 @@ Alle Flags lassen sich kombinieren.
 |---|---|
 | `-y`, `--yes` | Keine Rückfragen, Standardantworten verwenden (Git-Name/E-Mail aus `GIT_NAME`/`GIT_EMAIL` oder aus der bestehenden Git-Konfiguration; Codex: Ja) |
 | `--links-only` | Nur Symlinks und Kopien setzen (Schritt 10), nichts installieren |
-| `--skip-apt` | Schritt 3 (apt-Pakete, GitHub-CLI-Repo) überspringen |
+| `--skip-apt` | Schritt 3 (Systempakete: apt bzw. Homebrew) überspringen |
+| `--no-apps` | Mac: Apps aus `packages/Brewfile.apps` nicht installieren und nicht danach fragen |
 | `--skip-python` | Schritt 5 (pyenv, Python 3.12) überspringen |
 | `--skip-node` | Schritt 7 (nvm, Node LTS) überspringen |
 | `--skip-ai` | Schritt 8 (Claude Code, Codex CLI) überspringen |
@@ -176,7 +187,9 @@ dotfiles/
 ├── bootstrap.sh                    # Einzeiler-Einstieg für frisches WSL: git/curl sicherstellen, Repo klonen, install.sh starten
 ├── install.sh                      # Haupt-Installer für WSL/Ubuntu (bash), idempotent, 12 Schritte
 ├── packages/
-│   ├── apt.txt                     # apt-Pakete, ein Paket pro Zeile, #-Kommentare erlaubt
+│   ├── apt.txt                     # apt-Pakete (Ubuntu/WSL), ein Paket pro Zeile, #-Kommentare erlaubt
+│   ├── Brewfile                    # Homebrew-Pakete (Mac): Werkzeuge und pyenv-Build-Abhängigkeiten
+│   ├── Brewfile.apps               # Mac-Apps per Homebrew Cask (VS Code, Claude, ChatGPT, Docker Desktop)
 │   ├── uv-tools.txt                # Globale CLI-Tools via uv tool install (ruff, pre-commit)
 │   └── vscode-extensions.txt       # Extension-IDs für die WSL-Seite, ein Eintrag pro Zeile, #-Kommentare
 ├── zsh/
@@ -190,7 +203,7 @@ dotfiles/
 ├── ssh/
 │   └── config                      # GitHub über ~/.ssh/id_ed25519, Keep-alive; Linux-tauglich
 ├── vscode/
-│   └── settings.json               # Machine-Settings für WSL-Remote (-> ~/.vscode-server/data/Machine/settings.json)
+│   └── settings.json               # VS-Code-Settings (WSL: Machine-Ebene, Mac: User-Ebene)
 ├── claude/
 │   ├── settings.json               # Claude-Code-Einstellungen: Permissions, Updates (-> ~/.claude/settings.json)
 │   ├── CLAUDE.md                   # Persönliche Anweisungen für alle Projekte (-> ~/.claude/CLAUDE.md)
@@ -208,6 +221,7 @@ dotfiles/
 │   └── wslconfig.example           # Vorlage für C:\Users\<Name>\.wslconfig (RAM/CPU für WSL) mit Erklärungen
 └── docs/
     ├── 01-windows-vorbereiten.md   # Einsteiger-Guide: WSL installieren, Terminal, VS Code, erstes Login
+    ├── 01-mac-vorbereiten.md       # Einsteiger-Guide für den Mac: Terminal, Homebrew, Installation
     ├── 02-installation.md          # dotfiles installieren (Weg A/B/C), Fragen des Installers, danach
     ├── 03-python.md                # pyenv, uv, ruff, ipdb, Jupyter, neues Projekt, altes Projekt
     ├── 04-claude-code.md           # Login, CLI/VS Code/Desktop-App, settings.json, CLAUDE.md, Alltag, Kosten, Tipps
@@ -292,6 +306,7 @@ zeigt jeden Befehl, den der Installer ausführen würde, und ändert nichts – 
 
 Die Anleitungen bauen aufeinander auf. Einsteiger lesen sie von oben nach unten, Fortgeschrittene springen direkt zum Thema.
 
+- [docs/01-mac-vorbereiten.md](docs/01-mac-vorbereiten.md) – Einsteiger-Guide für den Mac: Terminal öffnen, Installation mit einem Befehl (Homebrew, Apps), Unterschiede zu Windows, Stolpersteine.
 - [docs/01-windows-vorbereiten.md](docs/01-windows-vorbereiten.md) – Einsteiger-Guide: WSL 2 und Ubuntu 24.04 installieren, Windows Terminal und VS Code einrichten, erstes Login, häufige Stolpersteine.
 - [docs/02-installation.md](docs/02-installation.md) – Die dotfiles installieren (Weg A/B/C), jede Frage des Installers erklärt, was mit bestehenden Dateien passiert, Prüfbefehle und Logins danach.
 - [docs/03-python.md](docs/03-python.md) – pyenv, uv und ruff im Zusammenspiel: neues Projekt anlegen, altes Projekt weiterführen, Jupyter, Debugging mit ipdb, pre-commit.
@@ -316,5 +331,7 @@ Referenzmaschine, Stand September 2026:
 | GitHub CLI (`gh`) | 2.70 |
 | VS Code | 1.139 mit WSL-Remote |
 | Docker Desktop | 4.40 |
+
+**macOS:** Für den Mac gibt es noch keine Referenzmaschine. Getestet ist der Mac-Pfad bisher nur ohne echten Mac: `bootstrap.sh` und der bash-3.2-Neustart von `install.sh` unter bash 3.2 (der Standard-bash von macOS) in Docker, dazu ein simulierter Mac-Trockenlauf. Alle Homebrew-Namen sind gegen <https://formulae.brew.sh> geprüft. Rückmeldungen vom ersten echten Mac bitte als Issue.
 
 `install.sh` unterstützt zusätzlich Ubuntu 22.04, das ist aber nicht regelmässig getestet. Achtung: `git/gitconfig` setzt `merge.conflictstyle = zdiff3`, das braucht Git ab 2.35; Ubuntu 22.04 liefert 2.34 und bricht damit jedes Merge ab. Unter 22.04 deshalb in `~/.gitconfig.local` `conflictstyle = diff3` im Abschnitt `[merge]` setzen (die Datei wird zuletzt geladen und gewinnt).

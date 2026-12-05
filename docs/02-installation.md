@@ -2,6 +2,8 @@
 
 Voraussetzung: Ubuntu 24.04 läuft in WSL 2 und du hast ein Ubuntu-Terminal offen (siehe [01-windows-vorbereiten.md](01-windows-vorbereiten.md)). Alle Befehle auf dieser Seite gehören ins **Ubuntu-Terminal**, ausser wenn ausdrücklich PowerShell steht.
 
+> 💡 **Auf dem Mac:** Die Installation startest du wie in [01-mac-vorbereiten.md](01-mac-vorbereiten.md) beschrieben. Diese Seite gilt trotzdem für dich (Fragen, Flags, Prüfbefehle, Logins); die Befehle gehören ins Mac-Terminal, statt `apt` arbeitet Homebrew, und alles zu WSL und `wsl.conf` entfällt.
+
 Der Installer `install.sh` richtet in 12 Schritten die komplette Umgebung ein: zsh mit oh-my-zsh, Python (pyenv, uv, ruff), Node (nvm), GitHub CLI, Claude Code, optional Codex CLI, VS-Code-Extensions und alle Konfigurationsdateien aus diesem Repo. Rechne mit **10 bis 20 Minuten**; am längsten dauert das Kompilieren von Python (einige Minuten, in denen scheinbar nichts passiert).
 
 > 💡 **Für Einsteiger:** Der Installer ist **idempotent**. Das bedeutet: Du kannst ihn beliebig oft starten. Alles, was schon erledigt ist, meldet er als „übersprungen (bereits vorhanden)" und macht beim Rest weiter. Wenn also mitten in der Installation das WLAN wegbricht oder du versehentlich das Fenster schliesst, startest du denselben Befehl einfach noch einmal. Es geht nichts verloren.
@@ -103,6 +105,7 @@ Alle Fragen kommen in **Schritt 2, vor den langen Installationen**. Du beantwort
 | **Git-Name** | dein bestehender `git config --global user.name`, sonst leer | Vor- und Nachname, so wie er in deinen Commits erscheinen soll, z. B. `Peter Muster`. Ohne Vorgabe ist die Antwort Pflicht. |
 | **Git-E-Mail** | dein bestehender `git config --global user.email`, sonst leer | Die E-Mail-Adresse deines GitHub-Kontos. Ohne Vorgabe Pflicht. |
 | **Codex CLI installieren?** | Ja | `Ja`, wenn du ein bezahltes ChatGPT-Konto hast oder Codex später ausprobieren willst. `Nein`, wenn du nur Claude nutzt. Lässt sich jederzeit mit einem weiteren Lauf ohne `--no-codex` nachholen. |
+| **Mac-Apps installieren?** (nur Mac) | Ja | VS Code, Claude-Desktop-App, ChatGPT-App und Docker Desktop aus `packages/Brewfile.apps`. `Nein`, wenn du sie selbst installieren willst oder Docker nicht brauchst (einzelne Zeilen in der Datei auskommentieren geht auch). Mit `--no-apps` wird nicht gefragt. |
 | **Grok CLI (xAI) installieren?** | Nein | `Ja` nur, wenn du ein Konto bei xAI bzw. X hast und Grok als weitere Zweitmeinung willst. Einsteiger lassen die Vorgabe. Nachholen mit `./install.sh --grok`. |
 | **/etc/wsl.conf schreiben?** | Ja (nur unter WSL) | `Ja`. Die Datei schaltet systemd ein und setzt dich als Standardbenutzer. Enthält `/etc/wsl.conf` schon `systemd=true`, wird nichts geändert. |
 
@@ -126,7 +129,8 @@ Alle Flags lassen sich kombinieren.
 |---|---|
 | `-y`, `--yes` | Keine Rückfragen, Standardantworten verwenden |
 | `--links-only` | Nur Symlinks und Kopien setzen (Schritt 10), nichts installieren |
-| `--skip-apt` | Schritt 3 (apt-Pakete, GitHub-CLI-Repo) überspringen |
+| `--skip-apt` | Schritt 3 (Systempakete: apt bzw. Homebrew) überspringen |
+| `--no-apps` | Mac: Apps aus `packages/Brewfile.apps` nicht installieren und nicht danach fragen |
 | `--skip-python` | Schritt 5 (pyenv, Python) überspringen |
 | `--skip-node` | Schritt 7 (nvm, Node) überspringen |
 | `--skip-ai` | Schritt 8 (Claude Code, Codex CLI) überspringen |
@@ -159,7 +163,7 @@ Jeder Schritt meldet sich mit einer Überschrift wie `──── Schritt 1/12:
 |---|---|---|---|
 | 1 | Vorprüfungen | Ubuntu/Debian? Nicht root? WSL? `curl` und `git` da? Sonst Hinweis auf `bootstrap.sh`. | – |
 | 2 | Fragen stellen | Git-Name, Git-E-Mail, Codex ja/nein, wsl.conf ja/nein (siehe oben). Danach fragt der Installer einmal nach dem `sudo`-Passwort, falls Pakete fehlen oder wsl.conf geschrieben wird. | `-y` |
-| 3 | apt | GitHub-CLI-Apt-Repo einrichten, `apt-get update`, alle Pakete aus `packages/apt.txt` installieren (Basiswerkzeuge, `gh`, Build-Abhängigkeiten für pyenv), Locale `en_US.UTF-8` erzeugen. | `--skip-apt` |
+| 3 | apt bzw. Homebrew | Mac: `brew bundle install` mit `packages/Brewfile` und, wenn gewünscht, `packages/Brewfile.apps`. Ubuntu: GitHub-CLI-Apt-Repo einrichten, `apt-get update`, alle Pakete aus `packages/apt.txt` installieren (Basiswerkzeuge, `gh`, Build-Abhängigkeiten für pyenv), Locale `en_US.UTF-8` erzeugen. | `--skip-apt` |
 | 4 | zsh | oh-my-zsh unbeaufsichtigt installieren, Plugins `zsh-autosuggestions` und `zsh-syntax-highlighting` klonen, Login-Shell auf zsh umstellen. `chsh` fragt dabei nach deinem Passwort. | – |
 | 5 | Python | pyenv (mit pyenv-virtualenv) installieren, Python `3.12` **kompilieren** (dauert einige Minuten), als `pyenv global` setzen. | `--skip-python` |
 | 6 | uv | uv installieren, dann `uv tool install` für jede Zeile aus `packages/uv-tools.txt` (ruff, pre-commit). | `--skip-python` überspringt nur Schritt 5; uv läuft immer, ausser mit `--links-only` |
@@ -181,7 +185,7 @@ Der Installer legt keine Kopien deiner Konfiguration an, sondern **Symlinks**: V
 | `git/gitconfig` | `~/.gitconfig` | Symlink |
 | `git/gitconfig.local.example` | `~/.gitconfig.local` | Kopie mit Name und E-Mail, nie überschrieben |
 | `ssh/config` | `~/.ssh/config` | Symlink (`~/.ssh` mit `chmod 700`) |
-| `vscode/settings.json` | `~/.vscode-server/data/Machine/settings.json` | Symlink |
+| `vscode/settings.json` | `~/.vscode-server/data/Machine/settings.json` (WSL) bzw. `~/Library/Application Support/Code/User/settings.json` (Mac) | Symlink |
 | `claude/settings.json`, `claude/CLAUDE.md`, `claude/rules/` | `~/.claude/settings.json`, `~/.claude/CLAUDE.md`, `~/.claude/rules` | Symlinks (rules als Ordner-Link) |
 | `codex/config.toml` | `~/.codex/config.toml` | Kopie, nur wenn Codex gewünscht und noch keine Datei vorhanden |
 
@@ -383,6 +387,9 @@ rm ~/code/test_ruff.py
 > 💡 **Für Einsteiger:** Eine **Extension** ist eine Erweiterung für VS Code, ähnlich einem Browser-Add-on. Weil VS Code in Ubuntu arbeitet, gibt es zwei Listen: Extensions auf der Windows-Seite (Oberfläche, zum Beispiel „WSL") und Extensions in Ubuntu (alles, was mit deinem Code arbeitet, zum Beispiel Ruff). Der Installer füllt die Ubuntu-Liste aus `packages/vscode-extensions.txt`.
 
 ### 5. WSL neu starten (wsl.conf)
+
+Auf dem Mac entfällt dieser Abschnitt.
+
 
 Nur nötig, wenn der Installer `/etc/wsl.conf` geschrieben hat (Frage „/etc/wsl.conf schreiben?" mit Ja beantwortet und die Datei enthielt noch kein `systemd=true`). Die Datei schaltet systemd ein und setzt dich als Standardbenutzer; beides gilt erst nach einem vollständigen Neustart von WSL.
 

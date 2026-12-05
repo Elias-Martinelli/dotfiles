@@ -22,6 +22,7 @@ Diese Seite ist zum Nachschlagen: Du hast eine Fehlermeldung, suchst sie in der 
 | Kein Internet in Ubuntu, `Temporary failure in name resolution` | DNS-Auflösung in WSL gestört (oft wegen VPN) | `wsl --shutdown`, VPN trennen, `/etc/resolv.conf` prüfen → [Details](#kein-internet-in-ubuntu-temporary-failure-in-name-resolution) |
 | `~/.claude/settings.json` (oder `~/.zshrc`, `~/.gitconfig`) ist keine Verknüpfung mehr | ein Programm hat den Symlink durch eine echte Datei ersetzt | Unterschiede ins Repo übernehmen, `./install.sh --links-only` → [Details](#eine-konfigurationsdatei-ist-keine-verknüpfung-mehr) |
 | VS Code meldet `command 'chatgpt.openSidebar' not found`; das Codex-Panel bleibt leer | Codex-Extension fehlt auf der Seite des Fensters (Windows statt WSL) oder findet `bubblewrap` nicht | Extension auf beiden Seiten installieren, `sudo apt-get install bubblewrap` → [Details](#vs-code-command-chatgptopensidebar-not-found) |
+| Mac: `install.sh braucht bash 4 oder neuer` oder `brew: command not found` | `install.sh` direkt gestartet, bevor Homebrew da war; oder Terminal noch nicht neu geöffnet | Mit `bootstrap.sh` starten bzw. neues Terminal → [Mac-Stolpersteine](01-mac-vorbereiten.md#häufige-stolpersteine) |
 | Ich will alles zurücksetzen | – | Backup-Ordner, `./install.sh` erneut oder `wsl --unregister` → [Details](#alles-zurücksetzen) |
 
 ## zsh startet mit dem Menü zsh-newuser-install
