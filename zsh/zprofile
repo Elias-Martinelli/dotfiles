@@ -1,6 +1,14 @@
 # ~/.zprofile – wird von install.sh nach ~/.zprofile verlinkt (Quelle: zsh/zprofile im dotfiles-Repo).
-# Wird nur von Login-Shells gelesen (Windows Terminal startet eine). Hier stehen NUR PATH-Grundlagen;
+# Wird nur von Login-Shells gelesen (Windows Terminal und das Mac-Terminal starten eine). Hier stehen NUR PATH-Grundlagen;
 # alles Interaktive (Plugins, Aliasse, Funktionen) steht in zsh/zshrc.
+
+# macOS: Homebrew in den PATH (Apple Silicon unter /opt/homebrew, Intel unter /usr/local).
+# Unter Linux/WSL gibt es beide Pfade nicht, der Block macht dort nichts.
+if [[ -x /opt/homebrew/bin/brew ]]; then
+  eval "$(/opt/homebrew/bin/brew shellenv)"
+elif [[ -x /usr/local/bin/brew ]]; then
+  eval "$(/usr/local/bin/brew shellenv)"
+fi
 
 # pyenv: Verzeichnis und Binaries (nur wenn pyenv installiert ist).
 export PYENV_ROOT="$HOME/.pyenv"
